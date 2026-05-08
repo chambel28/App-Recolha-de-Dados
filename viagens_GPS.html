@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f0f0f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Viagens" />
+  <title>Registo de Viagens + GPS</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #0f0f0f;
+      --bg2: #1a1a1a;
+      --bg3: #232323;
+      --border: rgba(255,255,255,0.08);
+      --border2: rgba(255,255,255,0.14);
+      --text: #f0f0f0;
+      --text2: #888;
+      --text3: #555;
+      --accent: #d4f542;
+      --accent-dim: rgba(212,245,66,0.12);
+      --danger: #ff5c5c;
+      --danger-dim: rgba(255,92,92,0.12);
+      --radius: 14px;
+      --radius-sm: 8px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      overscroll-behavior: none;
+    }
+
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 0 0 6rem;
+    }
+
+    /* Header */
+    .header {
+      padding: 3.5rem 1.25rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .header h1 {
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--text3);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .header .count {
+      font-size: 28px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1;
+    }
+    .header .count span {
+      color: var(--accent);
+    }
+
+    /* Active trip banner */
+    #active-banner {
+      display: none;
+      margin: 1rem 1.25rem 0;
+      background: var(--accent-dim);
+      border: 1px solid rgba(212,245,66,0.25);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+    }
+    .banner-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .banner-label::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    .banner-mode {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .banner-time {
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      color: var(--text2);
+    }
+    .banner-gps { /* Novo estilo para mostrar status do GPS */
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      color: var(--accent);
+      margin-top: 4px;
+    }
+    .stop-btn {
+      width: 100%;
+      margin-top: 12px;
+      padding: 0.75rem;
+      background: var(--danger-dim);
+      border: 1px solid rgba(255,92,92,0.3);
+      border-radius: var(--radius-sm);
+      color: var(--danger);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .stop-btn:active { transform: scale(0.98); background: rgba(255,92,92,0.2); }
+
+    /* Section label */
+    .section-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      color: var(--text3);
+      text-transform: uppercase;
+      padding: 1.25rem 1.25rem 0.6rem;
+    }
+
+    /* Transport buttons grid */
+    .transport-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 0 1.25rem;
+    }
+    .transport-grid .full { grid-column: 1 / -1; }
+
+    .trip-btn {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.125rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: background 0.12s, border-color 0.12s, transform 0.1s;
+      text-align: left;
+    }
+    .trip-btn:active { transform: scale(0.97); background: var(--bg3); }
+    .trip-btn:hover { border-color: var(--border2); background: var(--bg3); }
+    .trip-btn .icon {
+      font-size: 22px;
+      line-height: 1;
+    }
+    .trip-btn .label {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    /* Log list */
+    .log-list {
+      padding: 0 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .empty-state {
+      text-align: center;
+      color: var(--text3);
+      font-size: 13px;
+      padding: 2rem 0;
+      font-family: 'DM Mono', monospace;
+    }
+
+    .log-item {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.875rem 1rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      animation: fadeIn 0.2s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .log-num {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      color: var(--text3);
+      padding-top: 2px;
+      min-width: 20px;
+    }
+    .log-info { flex: 1; min-width: 0; }
+    .log-mode {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .log-times {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--text2);
+      line-height: 1.6;
+    }
+    .log-dur {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      color: var(--accent);
+      margin-top: 3px;
+    }
+    .del-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text3);
+      font-size: 16px;
+      padding: 2px 4px;
+      border-radius: 6px;
+      line-height: 1;
+      transition: color 0.1s, background 0.1s;
+      flex-shrink: 0;
+    }
+    .del-btn:hover { color: var(--danger); background: var(--danger-dim); }
+
+    /* Bottom bar */
+    .bottom-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(15,15,15,0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border);
+      padding: 0.75rem 1.25rem 1.5rem;
+      display: flex;
+      gap: 8px;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    .export-btn {
+      flex: 1;
+      padding: 0.75rem;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text2);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s;
+    }
+    .export-btn:hover { background: var(--bg3); color: var(--text); }
+    .export-btn:active { transform: scale(0.98); }
+    .clear-btn {
+      padding: 0.75rem 1rem;
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text3);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+    .clear-btn:hover { color: var(--danger); border-color: rgba(255,92,92,0.3); background: var(--danger-dim); }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <h1>Registo de viagens</h1>
+    <div class="count" id="header-count">0 <span>viagens</span></div>
+  </div>
+
+  <div id="active-banner">
+    <div class="banner-label">Em curso</div>
+    <div class="banner-mode" id="banner-mode"></div>
+    <div class="banner-time" id="banner-time"></div>
+    <div class="banner-gps" id="banner-gps">📡 Aguardando GPS...</div>
+    <button class="stop-btn" onclick="stopTrip()">⏹ Terminar viagem</button>
+  </div>
+
+  <div class="section-label">Nova viagem</div>
+  <div class="transport-grid">
+    <button class="trip-btn" onclick="startTrip('A pé', '🚶')">
+      <span class="icon">🚶</span><span class="label">A pé</span>
+    </button>
+    <button class="trip-btn" onclick="startTrip('Metro', '🚇')">
+      <span class="icon">🚇</span><span class="label">Metro</span>
+    </button>
+    <button class="trip-btn" onclick="startTrip('Bicicleta', '🚲')">
+      <span class="icon">🚲</span><span class="label">Bicicleta</span>
+    </button>
+    <button class="trip-btn" onclick="startTrip('Autocarro', '🚌')">
+      <span class="icon">🚌</span><span class="label">Autocarro</span>
+    </button>
+    <button class="trip-btn full" onclick="startTrip('Carro', '🚗')">
+      <span class="icon">🚗</span><span class="label">Carro</span>
+    </button>
+  </div>
+
+  <div class="section-label">Registo Geral</div>
+  <div class="log-list" id="log-list">
+    <div class="empty-state">sem viagens ainda</div>
+  </div>
+
+</div>
+
+<div class="bottom-bar">
+  <button class="export-btn" onclick="exportCsvGeral()">⬇ Exportar Log Geral (.csv)</button>
+  <button class="clear-btn" onclick="clearAll()">🗑</button>
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────────────
+  let trips = JSON.parse(localStorage.getItem('trips_v1') || '[]');
+  let current = null;
+  let ticker = null;
+  
+  // Variáveis GPS
+  let watchId = null;
+  let gpsData = []; // Array temporário para guardar os dados da viagem atual
+  let timeStartMs = 0; // Para calcular o tempo decorrido em milissegundos
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  function fmt(d) {
+    return d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+  function fmtFull(d) {
+    return d.toLocaleDateString('pt-PT') + ' ' + fmt(d);
+  }
+  function dur(start, end) {
+    let s = Math.floor((end - start) / 1000);
+    let h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    if (h > 0) return h + 'h ' + m + 'm ' + sec + 's';
+    if (m > 0) return m + 'm ' + sec + 's';
+    return sec + 's';
+  }
+  function save() {
+    localStorage.setItem('trips_v1', JSON.stringify(trips));
+  }
+
+  // ── Core logic ─────────────────────────────────────────────────────────────
+  function startTrip(mode, icon) {
+    if (current) {
+      alert('Termina primeiro a viagem em curso: ' + current.mode);
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      alert("O teu navegador não suporta GPS!");
+      return;
+    }
+
+    // Iniciar Variáveis
+    let startTime = new Date();
+    timeStartMs = Date.now(); // Marca o milissegundo 0
+    gpsData = []; // Limpa o buffer de GPS
+    current = { mode, icon, start: startTime };
+    
+    // Atualiza a UI
+    document.getElementById('banner-mode').textContent = icon + ' ' + mode;
+    document.getElementById('banner-gps').textContent = '📡 A pedir permissão GPS...';
+    document.getElementById('active-banner').style.display = 'block';
+    ticker = setInterval(updateBanner, 1000);
+    updateBanner();
+
+    // Começar a "ouvir" o GPS ativamente
+    watchId = navigator.geolocation.watchPosition(
+      successGps, 
+      errorGps, 
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  }
+
+  // Callback de sucesso do GPS (Dispara sempre que o satélite atualiza)
+  function successGps(position) {
+    let nowMs = Date.now();
+    let elapsedMs = nowMs - timeStartMs; // Tempo decorrido desde o START
+
+    let lat = position.coords.latitude;
+    let lon = position.coords.longitude;
+    let alt = position.coords.altitude || 0; 
+    let speed = position.coords.speed || 0; // Metros por segundo!
+
+    // Guardar na memória (para no fim criar o CSV)
+    gpsData.push({
+      elapsedTimeMs: elapsedMs,
+      latitude: lat,
+      longitude: lon,
+      altitude: alt,
+      speed_mps: speed
+    });
+
+    document.getElementById('banner-gps').textContent = `📡 GPS Ativo | Vel: ${(speed * 3.6).toFixed(1)} km/h | Pts: ${gpsData.length}`;
+  }
+
+  function errorGps(err) {
+    document.getElementById('banner-gps').textContent = `⚠️ Erro GPS: ${err.message}`;
+  }
+
+  function updateBanner() {
+    if (!current) return;
+    document.getElementById('banner-time').textContent =
+      'Início: ' + fmt(current.start) + '  ·  ' + dur(current.start, new Date()) + ' decorrido';
+  }
+
+  function stopTrip() {
+    if (!current) return;
+    
+    // 1. Parar relógio e GPS
+    clearInterval(ticker);
+    ticker = null;
+    if (watchId !== null) {
+      navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+    }
+
+    let end = new Date();
+    
+    // 2. Contar quantas viagens deste tipo já foram feitas (para nomear o ficheiro)
+    let countType = trips.filter(t => t.mode === current.mode).length + 1;
+    let fileName = `${current.mode}_${countType}.csv`;
+
+    // 3. Salvar no histórico
+    trips.push({
+      mode: current.mode,
+      icon: current.icon,
+      start: current.start.toISOString(),
+      end: end.toISOString(),
+      file: fileName
+    });
+    save();
+
+    // 4. DESCARREGAR O FICHEIRO GPS IMEDIATAMENTE
+    exportGpsData(fileName);
+
+    // 5. Limpar UI
+    current = null;
+    document.getElementById('active-banner').style.display = 'none';
+    render();
+  }
+
+  // Descarrega os pontos GPS exatos da viagem atual
+  function exportGpsData(fileName) {
+    if (gpsData.length === 0) {
+      alert("Aviso: Nenhum dado de GPS foi apanhado durante esta viagem.");
+      return;
+    }
+
+    // Cria o cabeçalho
+    let csvContent = "Time_ms,Latitude,Longitude,Altitude,Speed_mps\n";
+    
+    // Adiciona as linhas
+    gpsData.forEach(row => {
+      csvContent += `${row.elapsedTimeMs},${row.latitude},${row.longitude},${row.altitude},${row.speed_mps}\n`;
+    });
+
+    download(fileName, csvContent, 'text/csv');
+  }
+
+  function deleteTrip(i) {
+    if (!confirm('Apagar viagem #' + (i + 1) + '? (O ficheiro CSV já descarregado não será apagado)')) return;
+    trips.splice(i, 1);
+    save();
+    render();
+  }
+
+  function clearAll() {
+    if (!trips.length) return;
+    if (!confirm('Apagar TODAS as ' + trips.length + ' viagens do histórico?')) return;
+    trips = [];
+    save();
+    render();
+  }
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+  function render() {
+    document.getElementById('header-count').innerHTML = trips.length + ' <span>viage' + (trips.length !== 1 ? 'ns' : 'm') + '</span>';
+    const el = document.getElementById('log-list');
+    if (!trips.length) {
+      el.innerHTML = '<div class="empty-state">sem viagens ainda</div>';
+      return;
+    }
+    el.innerHTML = trips.map((t, i) => {
+      let s = new Date(t.start), e = new Date(t.end);
+      return `
+        <div class="log-item">
+          <span class="log-num">#${i + 1}</span>
+          <div class="log-info">
+            <div class="log-mode">${t.icon} ${t.mode}</div>
+            <div class="log-times">▶ ${fmtFull(s)}<br>⏹ ${fmtFull(e)}</div>
+            <div class="log-dur">${dur(s, e)}  ·  💾 ${t.file}</div>
+          </div>
+          <button class="del-btn" onclick="deleteTrip(${i})" aria-label="Apagar">✕</button>
+        </div>`;
+    }).join('');
+  }
+
+  // ── Export Geral (Registo de horas) ─────────────────────────────────────────
+  function exportCsvGeral() {
+    if (!trips.length) { alert('Sem viagens para exportar.'); return; }
+    let rows = ['#,Modo,Início,Fim,Duração,Ficheiro_GPS'];
+    trips.forEach((t, i) => {
+      let s = new Date(t.start), e = new Date(t.end);
+      rows.push([i + 1, t.mode, fmtFull(s), fmtFull(e), dur(s, e), t.file].join(','));
+    });
+    download('historico_geral_' + today() + '.csv', rows.join('\n'), 'text/csv');
+  }
+
+  function today() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function download(filename, text, type) {
+    let a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = filename;
+    document.body.appendChild(a); // Necessário para alguns browsers mobile
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  // ── Init ───────────────────────────────────────────────────────────────────
+  render();
+</script>
+</body>
+</html>
